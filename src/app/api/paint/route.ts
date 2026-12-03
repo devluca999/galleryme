@@ -17,7 +17,7 @@ How it should look
 - Engraving technique: confident contour lines (stroke-width 2 to 3.5), finer interior lines (0.8 to 1.5), and shading built from parallel hatching and cross-hatching. Define hatching with <pattern> elements (lines at 45 and 135 degrees, spacing 5 to 9) applied through clipped shapes, so shadows are dense and the lit side stays open.
 - Give it depth: a ground line or floor in perspective, cast shadows done in hatching, a little atmospheric recession.
 - Draw like a craftsman, not a diagram. Every surface that turns from the light carries hatching; every object has thickness, bevels, rivets, grain or mouldings. Curves use <path d="..."> with C and Q commands, stroke-linecap round.
-- Density matters: at least 250 elements. Add secondary detail: texture on stone and wood, small tools and objects, rope, chains, a distant architectural background in lighter line.
+- Aim for 120 to 180 elements: spend them on hatching and texture rather than on many separate objects. Keep the SVG compact: reuse patterns and use one path for many hatch strokes where you can.
 - Finish with a double ruled border inset 40 and 52 from the edge.`;
 
 const MODEL = process.env.PAINT_MODEL ?? "claude-opus-5-5";
