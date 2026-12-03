@@ -527,6 +527,59 @@ function useFoundImages(gallery: Gallery, plates: Record<string, string>) {
   return useMemo(() => ({ ...found, ...plates }), [found, plates]);
 }
 
+/** SVG plates become a 1024x1536 JPEG, so they store small and load like any other picture. */
+async function rasterize(b: Blob): Promise<string> {
+  if (!b.type.includes("svg")) {
+    return await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result));
+      r.onerror = () => rej(r.error);
+      r.readAsDataURL(b);
+    });
+  }
+  const img = new Image();
+  img.src = URL.createObjectURL(b);
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 1536;
+  c.getContext("2d")!.drawImage(img, 0, 0, 1024, 1536);
+  URL.revokeObjectURL(img.src);
+  return c.toDataURL("image/jpeg", 0.9);
+}
+
+const MAX_PLATES = 12; // bounds the cost of one gallery
+
+/** Engraves plates in the background while the visitor walks around; each one swaps in when it's ready. */
+function useEngraving(gallery: Gallery, plates: Record<string, string>, enabled: boolean, onPlate: (id: string, url: string) => void) {
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const started = useRef(false);
+  const cb = useRef(onPlate);
+  useEffect(() => {
+    cb.current = onPlate;
+  });
+  useEffect(() => {
+    if (!enabled || started.current) return;
+    started.current = true;
+    const jobs = [...gallery.projects.filter((p) => !p.image), ...gallery.roles].filter((e) => e.scene && !plates[e.id]).slice(0, MAX_PLATES);
+    if (jobs.length === 0) return;
+    let done = 0;
+    queueMicrotask(() => setProgress({ done: 0, total: jobs.length }));
+    const queue = [...jobs];
+    const worker = async () => {
+      for (let job = queue.shift(); job; job = queue.shift()) {
+        try {
+          const r = await fetch("/api/paint", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scene: job.scene }) });
+          if (r.ok) cb.current(job.id, await rasterize(await r.blob()));
+        } catch {}
+        setProgress({ done: ++done, total: jobs.length });
+      }
+    };
+    Promise.all(Array.from({ length: 6 }, worker));
+  }, [enabled, gallery, plates]);
+  return progress;
+}
+
 // ---------- camera ----------
 
 /** Walks the camera through each view in turn: through a doorway first when the room changes. */
@@ -568,6 +621,7 @@ export default function GalleryView({
   sample,
   shared,
   onLeave,
+  onPlate,
 }: {
   gallery: Gallery;
   photo: string;
@@ -575,6 +629,7 @@ export default function GalleryView({
   sample: boolean;
   shared: boolean;
   onLeave: () => void;
+  onPlate?: (id: string, url: string) => void;
 }) {
   const [shareState, setShareState] = useState<"idle" | "copied" | "failed">("idle");
   async function share() {
@@ -593,7 +648,13 @@ export default function GalleryView({
   const [catalogue, setCatalogue] = useState(false);
   const [font, setFont] = useState("");
   const ramp = useToonRamp();
-  const allPlates = useFoundImages(gallery, plates);
+  const [fresh, setFresh] = useState<Record<string, string>>({});
+  const progress = useEngraving(gallery, plates, !sample && !shared, (id, url) => {
+    setFresh((f) => ({ ...f, [id]: url }));
+    onPlate?.(id, url);
+  });
+  const known = useMemo(() => ({ ...plates, ...fresh }), [plates, fresh]);
+  const allPlates = useFoundImages(gallery, known);
 
   useEffect(() => {
     const fam = getComputedStyle(document.documentElement).getPropertyValue("--font-fell").trim() || "serif";
@@ -698,6 +759,11 @@ export default function GalleryView({
       </header>
 
       {sample && <p className="sample-flag">A sample gallery. Iris Calder is fictional.</p>}
+      {progress && progress.done < progress.total && (
+        <p className="engraving-chip" aria-live="polite">
+          Engraving plates, {progress.done} of {progress.total} done. Paintings update as they finish.
+        </p>
+      )}
       {shared && (
         <p className="sample-flag">
           A gallery shared with you. <button className="link" onClick={onLeave}>Make your own</button>

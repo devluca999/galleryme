@@ -67,6 +67,15 @@ export default function Home() {
         plates={phase.plates}
         sample={phase.sample}
         shared={!!phase.shared}
+        onPlate={(id, url) => {
+          if (phase.sample || phase.shared) return;
+          setPhase((ph) => {
+            if (ph.name !== "gallery") return ph;
+            const next = { ...ph, plates: { ...ph.plates, [id]: url } };
+            saveLast({ gallery: next.gallery, photo: next.photo, plates: next.plates }).catch(() => {});
+            return next;
+          });
+        }}
         onLeave={() => {
           if (location.hash) history.replaceState(null, "", "/");
           setPhase({ name: "intake" });
