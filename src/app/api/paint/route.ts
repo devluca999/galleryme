@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 
-export const maxDuration = 180;
+export const maxDuration = 300;
 
 // Claude draws each plate as a vector engraving. One house style keeps a gallery looking like one hand.
 const SYSTEM = `You are a master engraver drawing plates for a 16th-century illustrated treatise, working in SVG.
@@ -47,7 +47,7 @@ export async function POST(req: Request) {
     const msg = await new Anthropic().messages.stream({
       model: MODEL,
       max_tokens: 32000,
-      output_config: { effort: "medium" },
+      output_config: { effort: "low" },
       system: SYSTEM,
       messages: [{ role: "user", content: `Engrave this plate: ${scene}` }],
     }).finalMessage();
