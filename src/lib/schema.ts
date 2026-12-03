@@ -22,7 +22,7 @@ export const ExhibitSchema = z.object({
   form: z.enum(STATUE_FORMS).describe("Sculpture form for a statue"),
   title: z.string().describe("Evocative gallery title in the manner of an old master, e.g. 'The Ledger That Balanced Itself'"),
   subject: z.string().describe("The plain, real name of the project, role or honour"),
-  year: z.string().describe("Year or range, e.g. '2023' or '2019 to 2022'"),
+  year: z.string().describe("Year or range, e.g. '2023' or '2019 to 2022'. An empty string if the inputs don't say"),
   medium: z.string().describe("The real stack or discipline, phrased like a medium, e.g. 'Rust and WebAssembly'"),
   description: z.string().describe("Two or three plain sentences on what it is and why it matters"),
   highlights: z.array(z.string()).describe("Two to four concrete facts: numbers, outcomes, scope"),

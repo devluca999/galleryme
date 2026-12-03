@@ -574,7 +574,7 @@ export default function GalleryView({
           <p className="placard-wing">{gallery.wings[current.wing].name}</p>
           <h2>{current.ex.title}</h2>
           <p className="placard-subject">
-            {current.ex.subject}, {current.ex.year}
+            {current.ex.year ? `${current.ex.subject}, ${current.ex.year}` : current.ex.subject}
           </p>
           <p className="placard-medium">{current.ex.medium}</p>
           <p className="placard-desc">{current.ex.description}</p>
