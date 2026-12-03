@@ -78,7 +78,7 @@ export default function Ritual({
 
     // Engrave every painting's plate, four at a time. A plate that fails keeps its drawn fallback.
     async function paint(gallery: Gallery) {
-      const jobs = gallery.wings.flatMap((w) => w.exhibits).filter((e) => e.kind === "painting" && e.scene);
+      const jobs = [...gallery.projects, ...gallery.roles].filter((e) => e.scene);
       const out: Record<string, string> = {};
       let done = 0;
       setPlates({ done: 0, total: jobs.length });

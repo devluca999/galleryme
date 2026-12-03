@@ -76,13 +76,13 @@ export async function fetchGithub(username: string): Promise<GithubDigest> {
       return { r, score };
     })
     .sort((a, b) => b.score - a.score)
-    .slice(0, 10)
+    .slice(0, 16)
     .map((x) => x.r);
 
   const withReadmes = await Promise.all(
     ranked.map(async (r, i) => {
       let readme = "";
-      if (i < 6) {
+      if (i < 8) {
         const res = await fetch(`https://api.github.com/repos/${login}/${r.name}/readme`, {
           headers: headers("application/vnd.github.raw+json"),
         });

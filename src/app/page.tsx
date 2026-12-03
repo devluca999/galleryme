@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import Intake, { type Commission } from "@/components/Intake";
 import Ritual from "@/components/Ritual";
 import { SAMPLE_GALLERY } from "@/lib/sample";
-import { engrave, placeholderSitter } from "@/lib/ink";
+import { placeholderSitter } from "@/lib/ink";
 import { loadLast, saveLast, type Saved } from "@/lib/store";
 
 const GalleryView = dynamic(() => import("@/components/GalleryView"), { ssr: false });
@@ -16,8 +16,8 @@ const SAMPLE_PLATES: Record<string, string> = {
   "slow-river": "/plates/sample-slow-river.jpg",
   atlas: "/plates/sample-atlas.jpg",
   orrery: "/plates/sample-orrery.jpg",
-  "office-staff": "/plates/sample-office.jpg",
-  "office-senior": "/plates/sample-city.jpg",
+  meridian: "/plates/sample-office.jpg",
+  harbor: "/plates/sample-city.jpg",
 };
 
 type Phase =
@@ -30,7 +30,7 @@ export default function Home() {
   const [saved, setSaved] = useState<Saved | null>(null);
 
   useEffect(() => {
-    loadLast().then(setSaved);
+    loadLast().then((s) => setSaved(s && Array.isArray(s.gallery?.projects) && s.photo ? s : null));
   }, []);
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export default function Home() {
       <Ritual
         commission={phase.commission}
         onDone={(gallery, plates) => {
-          const s: Saved = { gallery, plates, portrait: phase.commission.engraving };
+          const s: Saved = { gallery, plates, photo: phase.commission.photo };
           saveLast(s).catch(() => {});
           setSaved(s);
           setPhase({ name: "gallery", sample: false, ...s });
@@ -56,7 +56,7 @@ export default function Home() {
     return (
       <GalleryView
         gallery={phase.gallery}
-        portrait={phase.portrait}
+        photo={phase.photo}
         plates={phase.plates}
         sample={phase.sample}
         onLeave={() => setPhase({ name: "intake" })}
@@ -70,15 +70,12 @@ export default function Home() {
       onCommission={(c) => setPhase({ name: "ritual", commission: c })}
       onOpenSaved={() => saved && setPhase({ name: "gallery", sample: false, ...saved })}
       onSample={() => {
-        const open = (portrait: string) =>
-          setPhase({ name: "gallery", sample: true, gallery: SAMPLE_GALLERY, portrait, plates: SAMPLE_PLATES });
+        const open = (photo: string) =>
+          setPhase({ name: "gallery", sample: true, gallery: SAMPLE_GALLERY, photo, plates: SAMPLE_PLATES });
         const img = new Image();
         img.onload = () => open(img.src);
-        img.onerror = () => {
-          const src = placeholderSitter();
-          open(engrave(src, src.width, src.height).toDataURL("image/jpeg", 0.9));
-        };
-        img.src = "/plates/sample-portrait.jpg";
+        img.onerror = () => open(placeholderSitter().toDataURL("image/jpeg", 0.9));
+        img.src = "/plates/sample-sitter.jpg";
       }}
     />
   );

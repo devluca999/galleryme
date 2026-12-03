@@ -13,10 +13,12 @@ Turn what is really there into a gallery plan.
 
 What goes in
 - Only facts from the inputs. Never invent an employer, a number, an award or a link. If a highlight would need a number you don't have, say what the work does instead.
-- Two or three wings. Usually "The Works" (projects), "The Offices" (jobs held) and "The Honours" (awards, talks, papers, certifications, milestones). Leave a wing out if there's nothing real for it.
-- Six to twelve pieces in all. Pick the strongest. Fewer good pieces beat a full wall.
-- Projects and jobs are paintings. Honours and milestones are statues.
-- Every painting gets a scene: one concrete picture built from objects, machines, buildings, instruments or landscape that stands for what the work does. A payments ledger might be a counting house with balance scales; a mapping tool, a surveyor's table under a compass rose. No people, faces, text, logos or screens.
+- The gallery has three rooms, and each fact belongs in exactly one:
+  - projects: things the person built. Every worthwhile GitHub repository goes here, plus projects named on the résumé. If a résumé project and a repository are the same thing, make one entry with source "both". Skip forks, empty repos, dotfiles, course exercises and tiny experiments unless nothing else exists. Usually six to fourteen, strongest first.
+  - roles: jobs held, then education, then other positions (volunteering, boards, fellowships), all from the résumé, most recent first. A role is about the work done in that job, not a project list; if a project is named under a job, it goes in projects and the role mentions it in a sentence.
+  - honours: awards, talks, papers, certifications and real milestones (a repository with many stars, a large following). Zero to six.
+- With no résumé, roles may be empty. With no GitHub, projects come from the résumé only.
+- Every project and role gets a scene: one concrete picture built from objects, machines, buildings, instruments or landscape that stands for the work. A payments ledger might be a counting house with balance scales; a mapping tool, a surveyor's table under a compass rose; a job at a bank, a vaulted counting hall. No people, faces, text, logos or screens.
 
 How it reads
 - Titles sound like old paintings and still hint at the real work: "The Ledger That Balanced Itself", not "Innovation in Finance".
@@ -127,7 +129,7 @@ export async function POST(req: Request) {
             send({ type: "stage", stage: "analysis", status: "done" });
             send({ type: "stage", stage: "gallery", status: "active" });
           }
-          const n = (snapshot.match(/"kind"\s*:/g) ?? []).length;
+          const n = (snapshot.match(/"id"\s*:/g) ?? []).length;
           send({ type: "count", exhibits: n });
         });
 

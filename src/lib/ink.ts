@@ -170,39 +170,44 @@ export function engrave(src: CanvasImageSource, sw: number, sh: number, W = 1040
   return out;
 }
 
-/** A stand-in sitter for the sample gallery: a classical head-and-shoulders form. */
+/** A stand-in sitter for the sample gallery: a softly lit classical head, drawn so the relief carves a face. */
 export function placeholderSitter(): HTMLCanvasElement {
-  const c = makeCanvas(320, 400);
+  const W = 320,
+    H = 400;
+  const c = makeCanvas(W, H);
   const ctx = c.getContext("2d")!;
-  const g = ctx.createLinearGradient(0, 0, 320, 400);
-  g.addColorStop(0, "#f2f2f2");
-  g.addColorStop(1, "#bdbdbd");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 320, 400);
-  // shoulders
-  const sg = ctx.createRadialGradient(130, 330, 10, 160, 380, 200);
-  sg.addColorStop(0, "#6a6a6a");
-  sg.addColorStop(1, "#1e1e1e");
-  ctx.fillStyle = sg;
-  ctx.beginPath();
-  ctx.ellipse(160, 420, 150, 110, 0, Math.PI, 0);
-  ctx.fill();
-  // neck
-  ctx.fillStyle = "#7d7d7d";
-  ctx.fillRect(132, 240, 56, 80);
-  // head
-  const hg = ctx.createRadialGradient(140, 160, 10, 160, 180, 90);
-  hg.addColorStop(0, "#d9d9d9");
-  hg.addColorStop(0.7, "#8c8c8c");
-  hg.addColorStop(1, "#4a4a4a");
-  ctx.fillStyle = hg;
-  ctx.beginPath();
-  ctx.ellipse(160, 175, 66, 86, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // hair
-  ctx.fillStyle = "#2a2a2a";
-  ctx.beginPath();
-  ctx.ellipse(162, 128, 74, 52, -0.1, Math.PI, Math.PI * 2.05);
-  ctx.fill();
+  ctx.fillStyle = "#3a3a3a";
+  ctx.fillRect(0, 0, W, H);
+  const blob = (x: number, y: number, rx: number, ry: number, inner: string, outer: string, rot = 0) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.scale(1, ry / rx);
+    const g = ctx.createRadialGradient(-rx * 0.15, -rx * 0.2, rx * 0.05, 0, 0, rx);
+    g.addColorStop(0, inner);
+    g.addColorStop(1, outer);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+  ctx.filter = "blur(3px)";
+  blob(160, 395, 150, 70, "#9a9a9a", "#4a4a4a"); // shoulders
+  blob(160, 300, 42, 70, "#a8a8a8", "#5a5a5a"); // neck
+  blob(158, 120, 86, 70, "#5c5c5c", "#2e2e2e"); // hair mass
+  blob(160, 185, 68, 92, "#f0f0f0", "#8a8a8a"); // face
+  blob(160, 128, 58, 24, "#e8e8e8", "#b0b0b0"); // brow
+  for (const s of [-1, 1]) {
+    blob(160 + s * 27, 168, 17, 10, "#6a6a6a", "#9a9a9a"); // eye sockets
+    blob(160 + s * 27, 168, 6, 5, "#3a3a3a", "#5a5a5a"); // eyes
+    blob(160 + s * 40, 205, 20, 18, "#f6f6f6", "#c8c8c8"); // cheekbones
+  }
+  blob(160, 196, 9, 30, "#ffffff", "#d0d0d0"); // nose ridge
+  blob(160, 222, 15, 6, "#7a7a7a", "#b8b8b8"); // nostrils
+  blob(160, 245, 24, 6, "#5a5a5a", "#9a9a9a"); // mouth
+  blob(160, 262, 20, 8, "#e0e0e0", "#b4b4b4"); // lower lip
+  blob(160, 290, 30, 14, "#eeeeee", "#a8a8a8"); // chin
+  ctx.filter = "none";
   return c;
 }

@@ -1,7 +1,7 @@
 // Keeps the last gallery and its plates in IndexedDB; plates are too large for localStorage.
 import type { Gallery } from "./schema";
 
-export type Saved = { gallery: Gallery; portrait: string; plates: Record<string, string> };
+export type Saved = { gallery: Gallery; photo: string; plates: Record<string, string> };
 
 const DB = "galleryme";
 const STORE = "kv";
