@@ -1,69 +1,71 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client";
+
+import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
+import Intake, { type Commission } from "@/components/Intake";
+import Ritual from "@/components/Ritual";
+import type { Gallery } from "@/lib/schema";
+import { SAMPLE_GALLERY } from "@/lib/sample";
+import { engrave, placeholderSitter } from "@/lib/ink";
+
+const GalleryView = dynamic(() => import("@/components/GalleryView"), { ssr: false });
+
+type Phase =
+  | { name: "intake" }
+  | { name: "ritual"; commission: Commission }
+  | { name: "gallery"; gallery: Gallery; portrait: string; sample: boolean };
+
+const SAVE_KEY = "galleryme:last";
 
 export default function Home() {
+  const [phase, setPhase] = useState<Phase>({ name: "intake" });
+  const [saved, setSaved] = useState<{ gallery: Gallery; portrait: string } | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) setSaved(JSON.parse(raw));
+    } catch {}
+  }, []);
+
+  if (phase.name === "ritual") {
+    return (
+      <Ritual
+        commission={phase.commission}
+        onDone={(gallery) => {
+          const portrait = phase.commission.engraving;
+          try {
+            localStorage.setItem(SAVE_KEY, JSON.stringify({ gallery, portrait }));
+          } catch {}
+          setSaved({ gallery, portrait });
+          setPhase({ name: "gallery", gallery, portrait, sample: false });
+        }}
+        onCancel={() => setPhase({ name: "intake" })}
+      />
+    );
+  }
+
+  if (phase.name === "gallery") {
+    return (
+      <GalleryView
+        gallery={phase.gallery}
+        portrait={phase.portrait}
+        sample={phase.sample}
+        onLeave={() => setPhase({ name: "intake" })}
+      />
+    );
+  }
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <Intake
+      saved={saved}
+      onCommission={(c) => setPhase({ name: "ritual", commission: c })}
+      onOpenSaved={() => saved && setPhase({ name: "gallery", ...saved, sample: false })}
+      onSample={() => {
+        const src = placeholderSitter();
+        const portrait = engrave(src, src.width, src.height).toDataURL("image/jpeg", 0.9);
+        setPhase({ name: "gallery", gallery: SAMPLE_GALLERY, portrait, sample: true });
+      }}
+    />
   );
 }

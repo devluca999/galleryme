@@ -1,0 +1,126 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { CurateEvent, Gallery, StageId } from "@/lib/schema";
+import type { Commission } from "./Intake";
+import Frame from "./Frame";
+
+const STAGES: { id: StageId; label: string; doing: string }[] = [
+  { id: "identity", label: "Solidifying identity", doing: "Engraving the portrait and reading the profile" },
+  { id: "analysis", label: "Analyzing work", doing: "The curator is reading everything you gave it" },
+  { id: "gallery", label: "Creating gallery", doing: "Choosing pieces and hanging them" },
+];
+
+type Status = "waiting" | "active" | "done";
+
+export default function Ritual({
+  commission,
+  onDone,
+  onCancel,
+}: {
+  commission: Commission;
+  onDone: (g: Gallery) => void;
+  onCancel: () => void;
+}) {
+  const [status, setStatus] = useState<Record<StageId, Status>>({ identity: "active", analysis: "waiting", gallery: "waiting" });
+  const [notes, setNotes] = useState<Record<StageId, string>>({ identity: "", analysis: "", gallery: "" });
+  const [thought, setThought] = useState("");
+  const [count, setCount] = useState(0);
+  const [error, setError] = useState("");
+  const started = useRef(false);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const ac = new AbortController();
+    (async () => {
+      const fd = new FormData();
+      fd.set("name", commission.name);
+      fd.set("github", commission.github);
+      fd.set("photo", commission.photo);
+      if (commission.resume) fd.set("resume", commission.resume);
+      let res: Response;
+      try {
+        res = await fetch("/api/curate", { method: "POST", body: fd, signal: ac.signal });
+      } catch {
+        return setError("The server couldn't be reached. Check that the dev server is running.");
+      }
+      if (!res.ok || !res.body) {
+        const j = await res.json().catch(() => ({}));
+        return setError(j.error ?? `The server answered ${res.status}.`);
+      }
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop() ?? "";
+        for (const l of lines) {
+          if (!l.trim()) continue;
+          const ev = JSON.parse(l) as CurateEvent;
+          if (ev.type === "stage") {
+            setStatus((s) => ({ ...s, [ev.stage]: ev.status }));
+            if (ev.note) setNotes((n) => ({ ...n, [ev.stage]: ev.note! }));
+          } else if (ev.type === "note") setThought(ev.text);
+          else if (ev.type === "count") setCount(ev.exhibits);
+          else if (ev.type === "error") setError(ev.message);
+          else if (ev.type === "gallery") setTimeout(() => doneRef.current(ev.gallery), 900);
+        }
+      }
+    })();
+    return () => ac.abort();
+  }, [commission]);
+
+  const doneCount = Object.values(status).filter((s) => s === "done").length;
+  const reveal = Math.min(1, 0.18 + doneCount * 0.28 + (status.gallery === "active" ? Math.min(0.2, count * 0.02) : 0));
+
+  return (
+    <main className="ritual">
+      <span className="wordmark corner">GalleryMe</span>
+      <div className="ritual-portrait">
+        <Frame size="lg">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={commission.engraving} alt="" style={{ clipPath: `inset(0 0 ${(1 - reveal) * 100}% 0)` }} className="reveal" />
+        </Frame>
+      </div>
+
+      <ol className="stages" aria-live="polite">
+        {STAGES.map((s) => (
+          <li key={s.id} className={`stage ${status[s.id]}`}>
+            <span className="mark" aria-hidden="true" />
+            <div>
+              <span className="stage-label">{s.label}</span>
+              <span className="stage-note">
+                {status[s.id] === "done"
+                  ? notes[s.id] || (s.id === "gallery" ? `${count} pieces hung` : "Done")
+                  : status[s.id] === "active"
+                    ? s.id === "gallery" && count > 0
+                      ? `${count} ${count === 1 ? "piece" : "pieces"} chosen so far`
+                      : s.doing
+                    : ""}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      <p className="curator-note" key={thought}>
+        {status.analysis === "active" && thought ? thought : " "}
+      </p>
+
+      {error && (
+        <div className="ritual-error" role="alert">
+          <p>{error}</p>
+          <button className="btn ghost" onClick={onCancel}>
+            Back to the form
+          </button>
+        </div>
+      )}
+    </main>
+  );
+}
