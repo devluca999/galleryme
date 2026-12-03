@@ -7,6 +7,7 @@ import Ritual from "@/components/Ritual";
 import { SAMPLE_GALLERY } from "@/lib/sample";
 import { placeholderSitter } from "@/lib/ink";
 import { loadLast, saveLast, type Saved } from "@/lib/store";
+import { readShare } from "@/lib/share";
 
 const GalleryView = dynamic(() => import("@/components/GalleryView"), { ssr: false });
 
@@ -23,11 +24,17 @@ const SAMPLE_PLATES: Record<string, string> = {
 type Phase =
   | { name: "intake" }
   | { name: "ritual"; commission: Commission }
-  | ({ name: "gallery"; sample: boolean } & Saved);
+  | ({ name: "gallery"; sample: boolean; shared?: boolean } & Saved);
 
 export default function Home() {
   const [phase, setPhase] = useState<Phase>({ name: "intake" });
   const [saved, setSaved] = useState<Saved | null>(null);
+
+  useEffect(() => {
+    readShare(location.hash).then((shared) => {
+      if (shared) setPhase({ name: "gallery", sample: false, shared: true, gallery: shared.gallery, photo: shared.photo, plates: {} });
+    });
+  }, []);
 
   useEffect(() => {
     loadLast().then((s) => setSaved(s && Array.isArray(s.gallery?.projects) && s.photo ? s : null));
@@ -59,7 +66,11 @@ export default function Home() {
         photo={phase.photo}
         plates={phase.plates}
         sample={phase.sample}
-        onLeave={() => setPhase({ name: "intake" })}
+        shared={!!phase.shared}
+        onLeave={() => {
+          if (location.hash) history.replaceState(null, "", "/");
+          setPhase({ name: "intake" });
+        }}
       />
     );
   }

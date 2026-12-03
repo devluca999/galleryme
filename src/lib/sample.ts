@@ -22,6 +22,7 @@ export const SAMPLE_GALLERY: Gallery = {
       scene: "",
       motif: "machine",
       link: "",
+      image: "",
       source: "both",
     },
     {
@@ -35,6 +36,7 @@ export const SAMPLE_GALLERY: Gallery = {
       scene: "",
       motif: "map",
       link: "",
+      image: "",
       source: "github",
     },
     {
@@ -48,6 +50,7 @@ export const SAMPLE_GALLERY: Gallery = {
       scene: "",
       motif: "waves",
       link: "",
+      image: "",
       source: "github",
     },
     {
@@ -61,6 +64,7 @@ export const SAMPLE_GALLERY: Gallery = {
       scene: "",
       motif: "orrery",
       link: "",
+      image: "",
       source: "resume",
     },
     {
@@ -74,6 +78,7 @@ export const SAMPLE_GALLERY: Gallery = {
       scene: "",
       motif: "constellation",
       link: "",
+      image: "",
       source: "github",
     },
     {
@@ -87,6 +92,7 @@ export const SAMPLE_GALLERY: Gallery = {
       scene: "",
       motif: "still_life",
       link: "",
+      image: "",
       source: "github",
     },
   ],

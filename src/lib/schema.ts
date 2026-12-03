@@ -34,6 +34,7 @@ export const ProjectSchema = z.object({
   scene,
   motif,
   link: z.string().describe("A real URL from the inputs, or an empty string"),
+  image: z.string().describe("One image URL for this project copied exactly from the GitHub digest (the repo's images list or the portfolio images), or an empty string. Never make one up"),
   source: z.enum(["github", "resume", "both"]).describe("Where this project was found"),
 });
 

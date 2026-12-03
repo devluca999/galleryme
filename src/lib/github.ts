@@ -39,7 +39,9 @@ export type GithubDigest = {
     created: string;
     pushed: string;
     readme: string;
+    images: string[];
   }>;
+  portfolioImages: string[];
 };
 
 function headers(accept = "application/vnd.github+json"): HeadersInit {
@@ -82,11 +84,20 @@ export async function fetchGithub(username: string): Promise<GithubDigest> {
   const withReadmes = await Promise.all(
     ranked.map(async (r, i) => {
       let readme = "";
-      if (i < 8) {
+      let images: string[] = [];
+      if (i < 12) {
         const res = await fetch(`https://api.github.com/repos/${login}/${r.name}/readme`, {
           headers: headers("application/vnd.github.raw+json"),
         });
-        if (res.ok) readme = (await res.text()).replace(/<[^>]+>/g, " ").replace(/\n{3,}/g, "\n\n").slice(0, 1800);
+        if (res.ok) {
+          const raw = await res.text();
+          images = readmeImages(raw, login, r.name);
+          if (i < 8) readme = raw.replace(/<[^>]+>/g, " ").replace(/\n{3,}/g, "\n\n").slice(0, 1800);
+        }
+      }
+      if (images.length === 0 && r.homepage && i < 8) {
+        const og = await ogImage(r.homepage);
+        if (og) images = [og];
       }
       return {
         name: r.name,
@@ -100,6 +111,7 @@ export async function fetchGithub(username: string): Promise<GithubDigest> {
         created: r.created_at.slice(0, 10),
         pushed: r.pushed_at.slice(0, 10),
         readme,
+        images,
       };
     }),
   );
@@ -116,5 +128,37 @@ export async function fetchGithub(username: string): Promise<GithubDigest> {
     createdAt: String(user.created_at).slice(0, 10),
     languages,
     repos: withReadmes,
+    portfolioImages: user.blog ? [await ogImage(user.blog)].filter((x): x is string => !!x) : [],
   };
+}
+
+const BADGE = /shields\.io|badge|travis-ci|codecov|circleci|coveralls|gitter|david-dm|snyk|\/actions\/workflows|img\.shields|badgen|buymeacoffee|ko-fi|sponsor/i;
+
+/** Pictures a README shows: screenshots and diagrams, not badges or icons. */
+function readmeImages(md: string, owner: string, repo: string): string[] {
+  const found: string[] = [];
+  const re = /!\[[^\]]*\]\(\s*<?([^)\s>]+)>?[^)]*\)|<img[^>]+src=["']([^"']+)["']/gi;
+  for (const m of md.matchAll(re)) {
+    let u = (m[1] || m[2] || "").trim();
+    if (!u || BADGE.test(u) || /\.svg(\?|$)/i.test(u) || u.startsWith("data:")) continue;
+    if (!/^https?:/i.test(u)) u = `https://raw.githubusercontent.com/${owner}/${repo}/HEAD/${u.replace(/^\.?\//, "")}`;
+    u = u.replace(/^https:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\//, "https://raw.githubusercontent.com/$1/$2/");
+    if (!found.includes(u)) found.push(u);
+    if (found.length >= 2) break;
+  }
+  return found;
+}
+
+/** The share image a site sets for itself, if any. */
+async function ogImage(site: string): Promise<string | null> {
+  try {
+    const url = /^https?:/i.test(site) ? site : `https://${site}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(3500), headers: { "User-Agent": "galleryme" } });
+    if (!res.ok || !(res.headers.get("content-type") ?? "").includes("html")) return null;
+    const html = (await res.text()).slice(0, 200_000);
+    const m = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]*content=["']([^"']+)["']/i) ?? html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:image|twitter:image)["']/i);
+    return m ? new URL(m[1], url).toString() : null;
+  } catch {
+    return null;
+  }
 }

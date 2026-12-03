@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { engrave, makeCanvas } from "@/lib/ink";
+import { cartoonify, engrave, makeCanvas } from "@/lib/ink";
 import Frame from "./Frame";
 import Plate from "./Plate";
 
@@ -21,7 +21,8 @@ type Props = {
 };
 
 function toPortrait(src: CanvasImageSource, w: number, h: number) {
-  const engraving = engrave(src, w, h).toDataURL("image/jpeg", 0.9);
+  const toon = cartoonify(src, w, h);
+  const engraving = engrave(toon, toon.width, toon.height).toDataURL("image/jpeg", 0.9);
   const s = Math.min(1, 640 / Math.max(w, h));
   const small = makeCanvas(Math.round(w * s), Math.round(h * s));
   small.getContext("2d")!.drawImage(src, 0, 0, small.width, small.height);
@@ -46,6 +47,27 @@ export default function Intake({ savedName, onCommission, onOpenSaved, onSample 
   const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => () => streamRef.current?.getTracks().forEach((t) => t.stop()), []);
+
+  // Coming back from "Sign in with GitHub"
+  const [connected, setConnected] = useState("");
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const gh = q.get("gh"),
+      err = q.get("gh_error");
+    if (!gh && !err) return;
+    history.replaceState(null, "", "/#commission");
+    queueMicrotask(() => {
+      if (gh) {
+        setGithub(gh);
+        setConnected(gh);
+      } else
+        setError(
+          err === "setup"
+            ? "GitHub sign-in isn't switched on yet. Type your username instead."
+            : "GitHub sign-in didn't finish. Try again, or type your username.",
+        );
+    });
+  }, []);
 
   async function openCamera() {
     setError("");
@@ -260,9 +282,24 @@ export default function Intake({ savedName, onCommission, onOpenSaved, onSample 
                 <span className="numeral">III.</span> Your GitHub
               </legend>
               <div className="fields">
+                <div className="gh-connect">
+                  <a className="btn ghost" href="/api/github/login">
+                    {connected ? `Connected as @${connected}` : "Sign in with GitHub"}
+                  </a>
+                  <span className="hint">Only reads your username and public repositories.</span>
+                </div>
                 <label className="field">
-                  <span>GitHub username</span>
-                  <input value={github} onChange={(e) => setGithub(e.target.value)} placeholder="octocat" autoComplete="off" spellCheck={false} />
+                  <span>{connected ? "GitHub username" : "Or type your GitHub username"}</span>
+                  <input
+                    value={github}
+                    onChange={(e) => {
+                      setGithub(e.target.value);
+                      setConnected("");
+                    }}
+                    placeholder="octocat"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
                 </label>
                 <label className="field">
                   <span>Your name as it should appear (optional)</span>

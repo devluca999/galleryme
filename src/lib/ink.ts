@@ -104,7 +104,7 @@ export function hatchCircle(ctx: CanvasRenderingContext2D, cx: number, cy: numbe
  * Turns a photo into a line engraving: horizontal burin lines that swell where the
  * image is dark, with cross-hatching in the deepest shadows and an oval vignette.
  */
-export function engrave(src: CanvasImageSource, sw: number, sh: number, W = 1040, H = 1300): HTMLCanvasElement {
+export function engrave(src: CanvasImageSource, sw: number, sh: number, W = 1040, H = 1300, vignette = true): HTMLCanvasElement {
   const r = rng("engrave");
   const SW = 320,
     SH = 400;
@@ -122,7 +122,7 @@ export function engrave(src: CanvasImageSource, sw: number, sh: number, W = 1040
     // oval vignette fades toward paper
     const dx = (x - W / 2) / (W * 0.46),
       dy = (y - H * 0.48) / (H * 0.5);
-    const v = Math.min(1, Math.max(0, (Math.hypot(dx, dy) - 0.78) / 0.22));
+    const v = vignette ? Math.min(1, Math.max(0, (Math.hypot(dx, dy) - 0.78) / 0.22)) : 0;
     return l + (1 - l) * v;
   };
 
@@ -209,5 +209,73 @@ export function placeholderSitter(): HTMLCanvasElement {
   blob(160, 262, 20, 8, "#e0e0e0", "#b4b4b4"); // lower lip
   blob(160, 290, 30, 14, "#eeeeee", "#a8a8a8"); // chin
   ctx.filter = "none";
+  return c;
+}
+
+/** A found picture (a screenshot, a diagram) engraved and mounted on a vellum plate, 2:3. */
+export function engravePrint(src: CanvasImageSource, sw: number, sh: number): HTMLCanvasElement {
+  const W = 1024,
+    H = 1536;
+  const out = makeCanvas(W, H);
+  const ctx = out.getContext("2d")!;
+  paper(ctx, W, H, rng("print"));
+  const maxW = 860,
+    maxH = 1180;
+  const s = Math.min(maxW / sw, maxH / sh);
+  const w = Math.round(sw * s),
+    h = Math.round(sh * s);
+  const x = (W - w) / 2,
+    y = Math.round((H - h) / 2 - 30);
+  const plate = engrave(src, sw, sh, w, h, false);
+  ctx.globalCompositeOperation = "multiply";
+  ctx.drawImage(plate, x, y);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x - 14, y - 14, w + 28, h + 28);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - 24, y - 24, w + 48, h + 48);
+  ctx.lineWidth = 4;
+  ctx.strokeRect(36, 36, W - 72, H - 72);
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(50, 50, W - 100, H - 100);
+  return out;
+}
+
+/**
+ * Flattens a photo into a cartoon before the Renaissance treatment: smoothed tones posterised
+ * into a few bands, with bold outlines where edges are strong. Returns a greyscale canvas.
+ */
+export function cartoonify(src: CanvasImageSource, sw: number, sh: number, maxSide = 720): HTMLCanvasElement {
+  const s = Math.min(1, maxSide / Math.max(sw, sh));
+  const W = Math.round(sw * s),
+    H = Math.round(sh * s);
+  const c = makeCanvas(W, H);
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.filter = "grayscale(1) contrast(1.1) blur(2.2px)";
+  ctx.drawImage(src, 0, 0, W, H);
+  ctx.filter = "none";
+  const img = ctx.getImageData(0, 0, W, H);
+  const d = img.data;
+  const L = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) L[i] = d[i * 4] / 255;
+
+  const at = (x: number, y: number) => L[Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))];
+  const LEVELS = 5;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      // Sobel edge strength on the smoothed image
+      const gx = at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1);
+      const gy = at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1);
+      const edge = Math.hypot(gx, gy);
+      const l = at(x, y);
+      // soft posterise: snap towards the nearest band, keeping a little of the gradient
+      const band = Math.round(l * (LEVELS - 1)) / (LEVELS - 1);
+      let v = band * 0.8 + l * 0.2;
+      if (edge > 0.38) v = Math.min(v, 0.12 + (0.6 - Math.min(0.6, edge)) * 0.4);
+      const o = (y * W + x) * 4;
+      d[o] = d[o + 1] = d[o + 2] = Math.round(v * 255);
+    }
+  ctx.putImageData(img, 0, 0);
   return c;
 }

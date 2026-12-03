@@ -5,9 +5,10 @@ import { Edges } from "@react-three/drei";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Gallery, Honour, Motif, Project, Role, StatueForm } from "@/lib/schema";
-import { PALETTE } from "@/lib/ink";
+import { PALETTE, cartoonify, engravePrint } from "@/lib/ink";
 import { floorCanvas, inscriptionCanvas, paintCanvas, plaqueCanvas, wallCanvas } from "@/lib/paintings";
 import { carveRelief } from "@/lib/relief";
+import { shareLink } from "@/lib/share";
 
 // ---------- plan ----------
 // A rotunda holds the bust and the honours. North opens onto the Hall of Works (projects),
@@ -459,7 +460,10 @@ function Bust({ photo, name, ramp, font, onPick }: { photo: string; name: string
   const [geo, setGeo] = useState<THREE.BufferGeometry | null>(null);
   useEffect(() => {
     const img = new Image();
-    img.onload = () => setGeo(carveRelief(img, img.naturalWidth, img.naturalHeight));
+    img.onload = () => {
+      const toon = cartoonify(img, img.naturalWidth, img.naturalHeight, 360);
+      setGeo(carveRelief(toon, toon.width, toon.height));
+    };
     img.src = photo;
   }, [photo]);
   const nameplate = useMemo(() => canvasTex(inscriptionCanvas(name, font)), [name, font]);
@@ -493,6 +497,34 @@ function Bust({ photo, name, ramp, font, onPick }: { photo: string; name: string
       )}
     </group>
   );
+}
+
+/** Engraves the real images the curator found (README screenshots, homepage previews) for projects without a plate. */
+function useFoundImages(gallery: Gallery, plates: Record<string, string>) {
+  const [found, setFound] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let live = true;
+    const todo = gallery.projects.filter((p) => p.image && !plates[p.id]);
+    const queue = [...todo];
+    const worker = async () => {
+      for (let p = queue.shift(); p && live; p = queue.shift()) {
+        try {
+          const res = await fetch(`/api/img?url=${encodeURIComponent(p.image)}`);
+          if (!res.ok) continue;
+          const bmp = await createImageBitmap(await res.blob());
+          if (bmp.width < 200 || bmp.height < 120) continue; // icons and logos read badly as prints
+          const url = engravePrint(bmp, bmp.width, bmp.height).toDataURL("image/jpeg", 0.88);
+          const id = p.id;
+          if (live) setFound((f) => ({ ...f, [id]: url }));
+        } catch {}
+      }
+    };
+    Promise.all([worker(), worker(), worker()]);
+    return () => {
+      live = false;
+    };
+  }, [gallery, plates]);
+  return useMemo(() => ({ ...found, ...plates }), [found, plates]);
 }
 
 // ---------- camera ----------
@@ -534,20 +566,34 @@ export default function GalleryView({
   photo,
   plates,
   sample,
+  shared,
   onLeave,
 }: {
   gallery: Gallery;
   photo: string;
   plates: Record<string, string>;
   sample: boolean;
+  shared: boolean;
   onLeave: () => void;
 }) {
+  const [shareState, setShareState] = useState<"idle" | "copied" | "failed">("idle");
+  async function share() {
+    try {
+      const link = await shareLink(gallery, photo);
+      await navigator.clipboard.writeText(link);
+      setShareState("copied");
+    } catch {
+      setShareState("failed");
+    }
+    setTimeout(() => setShareState("idle"), 2600);
+  }
   const P = useMemo(() => plan(gallery), [gallery]);
   const [sel, setSel] = useState<number | null>(null); // null: standing before the bust
   const [path, setPath] = useState<View[]>([P.arrival]);
   const [catalogue, setCatalogue] = useState(false);
   const [font, setFont] = useState("");
   const ramp = useToonRamp();
+  const allPlates = useFoundImages(gallery, plates);
 
   useEffect(() => {
     const fam = getComputedStyle(document.documentElement).getPropertyValue("--font-fell").trim() || "serif";
@@ -626,11 +672,11 @@ export default function GalleryView({
               {gallery.roles.length > 0 && <Hall frame={FRAMES.offices} length={P.offices.length} name="The Offices" ramp={ramp} font={font} />}
               {P.works.hung.map((h, i) => {
                 const idx = P.stops.findIndex((st) => st.room === "works" && st.i === i);
-                return <Painting key={h.id + i} h={h} frame={FRAMES.works} ramp={ramp} font={font} active={sel === idx} plate={plates[h.id]} onPick={() => go(idx)} />;
+                return <Painting key={h.id + i} h={h} frame={FRAMES.works} ramp={ramp} font={font} active={sel === idx} plate={allPlates[h.id]} onPick={() => go(idx)} />;
               })}
               {P.offices.hung.map((h, i) => {
                 const idx = P.stops.findIndex((st) => st.room === "offices" && st.i === i);
-                return <Painting key={h.id + i} h={h} frame={FRAMES.offices} ramp={ramp} font={font} active={sel === idx} plate={plates[h.id]} onPick={() => go(idx)} />;
+                return <Painting key={h.id + i} h={h} frame={FRAMES.offices} ramp={ramp} font={font} active={sel === idx} plate={allPlates[h.id]} onPick={() => go(idx)} />;
               })}
             </>
           )}
@@ -643,12 +689,20 @@ export default function GalleryView({
           GalleryMe
         </button>
         <div className="sitter" />
+        <button className="btn ghost small" onClick={share} aria-live="polite">
+          {shareState === "copied" ? "Link copied" : shareState === "failed" ? "Couldn't copy the link" : "Copy share link"}
+        </button>
         <button className="btn ghost small" onClick={() => setCatalogue((c) => !c)} aria-expanded={catalogue}>
           {catalogue ? "Close the catalogue" : "Catalogue"}
         </button>
       </header>
 
       {sample && <p className="sample-flag">A sample gallery. Iris Calder is fictional.</p>}
+      {shared && (
+        <p className="sample-flag">
+          A gallery shared with you. <button className="link" onClick={onLeave}>Make your own</button>
+        </p>
+      )}
 
       {sel === null && !catalogue && (
         <section className="arrival" aria-label={`About ${gallery.sitter.name}`}>
@@ -699,7 +753,7 @@ export default function GalleryView({
               </button>
             )}
           </div>
-          <p className="hint">The bust is carved from {sample ? "a stand-in photo" : "your photo"}. Click any piece to walk to it.</p>
+          <p className="hint">The bust is carved from {sample ? "a stand-in photo" : shared ? "their photo" : "your photo"}. Click any piece to walk to it.</p>
         </section>
       )}
 
