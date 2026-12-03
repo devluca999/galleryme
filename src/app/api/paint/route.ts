@@ -16,7 +16,8 @@ How it should look
 - One clear subject, centred, filling about two thirds of the plate, with bare paper around it. Strong silhouette first, then detail.
 - Engraving technique: confident contour lines (stroke-width 2 to 3.5), finer interior lines (0.8 to 1.5), and shading built from parallel hatching and cross-hatching. Define hatching with <pattern> elements (lines at 45 and 135 degrees, spacing 5 to 9) applied through clipped shapes, so shadows are dense and the lit side stays open.
 - Give it depth: a ground line or floor in perspective, cast shadows done in hatching, a little atmospheric recession.
-- Draw like a craftsman: many deliberate paths, curves with <path d="..."> using C and Q commands, stroke-linecap round. Aim for 120 to 300 elements.
+- Draw like a craftsman, not a diagram. Every surface that turns from the light carries hatching; every object has thickness, bevels, rivets, grain or mouldings. Curves use <path d="..."> with C and Q commands, stroke-linecap round.
+- Density matters: at least 250 elements. Add secondary detail: texture on stone and wood, small tools and objects, rope, chains, a distant architectural background in lighter line.
 - Finish with a double ruled border inset 40 and 52 from the edge.`;
 
 const MODEL = process.env.PAINT_MODEL ?? "claude-opus-5-5";
@@ -43,13 +44,13 @@ export async function POST(req: Request) {
   }
   if (!process.env.ANTHROPIC_API_KEY) return Response.json({ error: "No API key on this server." }, { status: 500 });
   try {
-    const msg = await new Anthropic().messages.create({
+    const msg = await new Anthropic().messages.stream({
       model: MODEL,
-      max_tokens: 16000,
-      output_config: { effort: "low" },
+      max_tokens: 32000,
+      output_config: { effort: "medium" },
       system: SYSTEM,
       messages: [{ role: "user", content: `Engrave this plate: ${scene}` }],
-    });
+    }).finalMessage();
     if (msg.stop_reason === "refusal") return Response.json({ error: "Declined." }, { status: 422 });
     const text = msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
     const svg = clean(text);
