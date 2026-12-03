@@ -6,6 +6,20 @@ import type { Commission } from "./Intake";
 import { blobToDataUrl } from "@/lib/store";
 import Frame from "./Frame";
 
+/** SVG plates become a 1024x1536 JPEG, so they store small and load like any other picture. */
+async function rasterize(b: Blob): Promise<string> {
+  if (!b.type.includes("svg")) return blobToDataUrl(b);
+  const img = new Image();
+  img.src = URL.createObjectURL(b);
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 1536;
+  c.getContext("2d")!.drawImage(img, 0, 0, 1024, 1536);
+  URL.revokeObjectURL(img.src);
+  return c.toDataURL("image/jpeg", 0.9);
+}
+
 const STAGES: { id: StageId; label: string; doing: string }[] = [
   { id: "identity", label: "Solidifying identity", doing: "Engraving your portrait and opening your GitHub" },
   { id: "analysis", label: "Analyzing work", doing: "The curator is reading your résumé and projects" },
@@ -78,7 +92,8 @@ export default function Ritual({
 
     // Engrave every painting's plate, four at a time. A plate that fails keeps its drawn fallback.
     async function paint(gallery: Gallery) {
-      const jobs = [...gallery.projects, ...gallery.roles].filter((e) => e.scene);
+      // projects with a real screenshot keep it; everything else gets an engraved plate
+      const jobs = [...gallery.projects.filter((p) => !p.image), ...gallery.roles].filter((e) => e.scene);
       const out: Record<string, string> = {};
       let done = 0;
       setPlates({ done: 0, total: jobs.length });
@@ -93,7 +108,7 @@ export default function Ritual({
                 body: JSON.stringify({ scene: job.scene }),
                 signal: ac.signal,
               });
-              if (r.ok) out[job.id] = await blobToDataUrl(await r.blob());
+              if (r.ok) out[job.id] = await rasterize(await r.blob());
             } catch {}
             setPlates({ done: ++done, total: jobs.length });
           }
