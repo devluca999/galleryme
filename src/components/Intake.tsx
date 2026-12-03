@@ -48,26 +48,6 @@ export default function Intake({ savedName, onCommission, onOpenSaved, onSample 
 
   useEffect(() => () => streamRef.current?.getTracks().forEach((t) => t.stop()), []);
 
-  // Coming back from "Sign in with GitHub"
-  const [connected, setConnected] = useState("");
-  useEffect(() => {
-    const q = new URLSearchParams(location.search);
-    const gh = q.get("gh"),
-      err = q.get("gh_error");
-    if (!gh && !err) return;
-    history.replaceState(null, "", "/#commission");
-    queueMicrotask(() => {
-      if (gh) {
-        setGithub(gh);
-        setConnected(gh);
-      } else
-        setError(
-          err === "setup"
-            ? "GitHub sign-in isn't switched on yet. Type your username instead."
-            : "GitHub sign-in didn't finish. Try again, or type your username.",
-        );
-    });
-  }, []);
 
   async function openCamera() {
     setError("");
@@ -282,21 +262,12 @@ export default function Intake({ savedName, onCommission, onOpenSaved, onSample 
                 <span className="numeral">III.</span> Your GitHub
               </legend>
               <div className="fields">
-                <div className="gh-connect">
-                  <a className="btn ghost" href="/api/github/login">
-                    {connected ? `Connected as @${connected}` : "Sign in with GitHub"}
-                  </a>
-                  <span className="hint">Only reads your username and public repositories.</span>
-                </div>
                 <label className="field">
-                  <span>{connected ? "GitHub username" : "Or type your GitHub username"}</span>
+                  <span>GitHub username or profile link</span>
                   <input
                     value={github}
-                    onChange={(e) => {
-                      setGithub(e.target.value);
-                      setConnected("");
-                    }}
-                    placeholder="octocat"
+                    onChange={(e) => setGithub(e.target.value)}
+                    placeholder="github.com/octocat"
                     autoComplete="off"
                     spellCheck={false}
                   />

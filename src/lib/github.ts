@@ -53,7 +53,7 @@ function headers(accept = "application/vnd.github+json"): HeadersInit {
 export class GithubError extends Error {}
 
 export async function fetchGithub(username: string): Promise<GithubDigest> {
-  const login = username.trim().replace(/^@/, "").replace(/^https?:\/\/github\.com\//, "").split("/")[0];
+  const login = username.trim().replace(/^@/, "").replace(/^(https?:\/\/)?(www\.)?github\.com\//i, "").split(/[/?#]/)[0];
   if (!/^[a-z\d](?:[a-z\d-]{0,38})$/i.test(login)) throw new GithubError(`"${username}" isn't a valid GitHub username.`);
 
   const userRes = await fetch(`https://api.github.com/users/${login}`, { headers: headers() });

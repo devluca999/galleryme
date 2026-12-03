@@ -468,12 +468,6 @@ input {
   outline-offset: 3px;
 }
 
-.gh-connect {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
 .fields {
   display: grid;
   gap: 1.25rem;
