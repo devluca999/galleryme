@@ -15,7 +15,7 @@ const sans = Instrument_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "GalleryMe — your work, hung as a gallery",
+  title: "GalleryMe: your work, hung in a gallery",
   description: "Turn a portrait, a résumé and a GitHub profile into a walkable gallery of your work.",
 };
 

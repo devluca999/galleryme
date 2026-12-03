@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { engrave, makeCanvas } from "@/lib/ink";
-import type { Gallery } from "@/lib/schema";
 import Frame from "./Frame";
+import Plate from "./Plate";
 
 export type Commission = {
   name: string;
@@ -14,7 +14,7 @@ export type Commission = {
 };
 
 type Props = {
-  saved: { gallery: Gallery; portrait: string } | null;
+  savedName: string | null;
   onCommission: (c: Commission) => void;
   onOpenSaved: () => void;
   onSample: () => void;
@@ -28,7 +28,13 @@ function toPortrait(src: CanvasImageSource, w: number, h: number) {
   return { engraving, photo: small.toDataURL("image/jpeg", 0.82) };
 }
 
-export default function Intake({ saved, onCommission, onOpenSaved, onSample }: Props) {
+const SAMPLE_PLATES = [
+  { src: "/plates/sample-tally.jpg", motif: "machine" as const, seed: "tally", title: "The Ledger That Balanced Itself", sub: "A double-entry ledger library, 2023" },
+  { src: "/plates/sample-atlas.jpg", motif: "map" as const, seed: "atlas", title: "A Map of Every Path a Payment Takes", sub: "An on-call tracing tool, 2022" },
+  { src: "/plates/sample-office.jpg", motif: "architecture" as const, seed: "office-staff", title: "The Architect at Her Drafting Table", sub: "Staff engineer, 2022 to now" },
+];
+
+export default function Intake({ savedName, onCommission, onOpenSaved, onSample }: Props) {
   const [portrait, setPortrait] = useState<{ engraving: string; photo: string } | null>(null);
   const [camera, setCamera] = useState(false);
   const [resume, setResume] = useState<File | null>(null);
@@ -44,7 +50,7 @@ export default function Intake({ saved, onCommission, onOpenSaved, onSample }: P
   async function openCamera() {
     setError("");
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 960 } });
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 1280 } });
       streamRef.current = s;
       setCamera(true);
       requestAnimationFrame(() => {
@@ -54,7 +60,7 @@ export default function Intake({ saved, onCommission, onOpenSaved, onSample }: P
         }
       });
     } catch {
-      setError("The camera couldn't be opened. Allow camera access in the browser, or upload a photo instead.");
+      setError("The camera didn't open. Allow camera access in your browser, or upload a photo instead.");
     }
   }
 
@@ -77,7 +83,8 @@ export default function Intake({ saved, onCommission, onOpenSaved, onSample }: P
   }
 
   function pickPhoto(file: File) {
-    if (!file.type.startsWith("image/")) return setError("That file isn't an image. Choose a JPG, PNG or WebP photo.");
+    if (!file.type.startsWith("image/")) return setError("That file isn't a photo. Choose a JPG, PNG or WebP.");
+    setError("");
     const img = new Image();
     img.onload = () => {
       setPortrait(toPortrait(img, img.naturalWidth, img.naturalHeight));
@@ -87,152 +94,199 @@ export default function Intake({ saved, onCommission, onOpenSaved, onSample }: P
   }
 
   function pickResume(file: File) {
-    const ok = /\.(pdf|txt|md)$/i.test(file.name);
-    if (!ok) return setError("Résumés can be PDF, TXT or Markdown.");
+    if (!/\.(pdf|txt|md)$/i.test(file.name)) return setError("Your résumé needs to be a PDF, a text file or Markdown.");
     setError("");
     setResume(file);
   }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!portrait) return setError("Add a portrait first. Upload a photo or take one.");
-    if (!resume && !github.trim()) return setError("Add a résumé or a GitHub username so there's work to hang.");
+    if (!portrait) return setError("Add a photo first. It becomes the portrait at the end of your gallery.");
+    if (!resume && !github.trim()) return setError("Add a résumé or a GitHub username, so there's work to hang.");
     onCommission({ name: name.trim(), github: github.trim(), resume, ...portrait });
   }
 
   return (
-    <main className="intake">
-      <header className="intake-head">
+    <div className="landing">
+      <a className="skip" href="#commission">
+        Skip to the form
+      </a>
+      <header className="landing-head wrap">
         <span className="wordmark">GalleryMe</span>
-        {saved && (
-          <button className="link" onClick={onOpenSaved}>
-            Return to {saved.gallery.sitter.name}&rsquo;s gallery
+        <nav aria-label="Main">
+          {savedName && (
+            <button className="link" onClick={onOpenSaved}>
+              Open {savedName}&rsquo;s gallery
+            </button>
+          )}
+          <button className="link" onClick={onSample}>
+            See a sample gallery
           </button>
-        )}
+        </nav>
       </header>
 
-      <section className="hero">
-        <h1>Your work, hung in a gallery.</h1>
-        <p className="lede">
-          Add a portrait, your résumé and your GitHub. GalleryMe reads them, chooses your strongest work, and builds a
-          gallery you can walk through: projects hang as paintings, honours stand on plinths.
-        </p>
-        <button className="link sample" onClick={onSample}>
-          Walk through a sample gallery
-        </button>
-      </section>
-
-      <form className="sheet" onSubmit={submit}>
-        <fieldset className="step portrait-step">
-          <legend>
-            <span className="numeral">I.</span> Portrait
-          </legend>
-          <div className="portrait-row">
-            <Frame>
-              {camera ? (
-                <video ref={videoRef} className="mirror" playsInline muted />
-              ) : portrait ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={portrait.engraving} alt="Your portrait, engraved" />
-              ) : (
-                <span className="frame-empty">Your likeness hangs here</span>
-              )}
-            </Frame>
-            <div className="portrait-actions">
-              {camera ? (
-                <>
-                  <button type="button" className="btn" onClick={snap}>
-                    Take the photo
-                  </button>
-                  <button type="button" className="link" onClick={closeCamera}>
-                    Cancel
-                  </button>
-                </>
-              ) : (
-                <>
-                  <label className="btn ghost">
-                    {portrait ? "Choose another photo" : "Upload a photo"}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      hidden
-                      onChange={(e) => e.target.files?.[0] && pickPhoto(e.target.files[0])}
-                    />
-                  </label>
-                  <button type="button" className="btn ghost" onClick={openCamera}>
-                    Use the camera
-                  </button>
-                </>
-              )}
-              <p className="hint">The photo becomes an engraving. It&rsquo;s used once to set the portrait and isn&rsquo;t stored.</p>
+      <main>
+        <section className="hero wrap" data-enter>
+          <div className="hero-copy">
+            <h1>Your work, hung in a gallery.</h1>
+            <p className="lede">
+              GalleryMe reads your résumé and GitHub and builds a 3D gallery of your career. Every project is engraved
+              as a painting, every honour stands as a statue, and your portrait hangs at the end of the hall.
+            </p>
+            <div className="hero-actions">
+              <a className="btn primary" href="#commission">
+                Build my gallery
+              </a>
+              <button className="btn ghost" onClick={onSample}>
+                Walk through a sample
+              </button>
             </div>
           </div>
-        </fieldset>
+          <figure className="hero-plate">
+            <Plate src="/plates/frontispiece.jpg" motif="architecture" seed="frontispiece" alt="An engraving of a long gallery hall with arches, paintings and statues on plinths" />
+          </figure>
+        </section>
 
-        <fieldset className="step">
-          <legend>
-            <span className="numeral">II.</span> Résumé
-          </legend>
-          <label
-            className={`drop ${dragging ? "over" : ""} ${resume ? "filled" : ""}`}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragging(false);
-              const f = e.dataTransfer.files[0];
-              if (f) pickResume(f);
-            }}
-          >
-            <input type="file" accept=".pdf,.txt,.md" hidden onChange={(e) => e.target.files?.[0] && pickResume(e.target.files[0])} />
-            {resume ? (
-              <>
-                <strong>{resume.name}</strong>
-                <span>{Math.max(1, Math.round(resume.size / 1024))} KB. Drop another file to replace it.</span>
-              </>
-            ) : (
-              <>
-                <strong>Drop your résumé or CV here</strong>
-                <span>PDF, TXT or Markdown, or click to choose a file</span>
-              </>
-            )}
-          </label>
-        </fieldset>
-
-        <fieldset className="step">
-          <legend>
-            <span className="numeral">III.</span> GitHub
-          </legend>
-          <div className="fields">
-            <label className="field">
-              <span>GitHub username</span>
-              <input
-                value={github}
-                onChange={(e) => setGithub(e.target.value)}
-                placeholder="octocat"
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </label>
-            <label className="field">
-              <span>Your name, as it should appear</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Optional" autoComplete="name" />
-            </label>
+        <section className="plates wrap" aria-labelledby="plates-h">
+          <div className="plates-head">
+            <h2 id="plates-h">One résumé, a wall of plates</h2>
+            <p>
+              Each piece is engraved for the work it stands for. These three come from the sample gallery of a fictional
+              payments engineer.
+            </p>
           </div>
-        </fieldset>
+          <ul className="plate-row">
+            {SAMPLE_PLATES.map((p) => (
+              <li key={p.seed}>
+                <div className="plate-frame">
+                  <Plate src={p.src} motif={p.motif} seed={p.seed} alt="" />
+                </div>
+                <p className="plaque-title">{p.title}</p>
+                <p className="plaque-sub">{p.sub}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <button className="btn primary" type="submit">
-          Build my gallery
-        </button>
-      </form>
-    </main>
+        <section id="commission" className="commission wrap" aria-labelledby="commission-h">
+          <div className="commission-intro">
+            <h2 id="commission-h">Start your gallery</h2>
+            <p>
+              Three things, then about two minutes while the curator reads and the engraver works. Your gallery stays in
+              this browser.
+            </p>
+          </div>
+
+          <form className="sheet" onSubmit={submit} noValidate>
+            <fieldset className="step">
+              <legend>
+                <span className="numeral">I.</span> Your portrait
+              </legend>
+              <div className="portrait-row">
+                <Frame>
+                  {camera ? (
+                    <video ref={videoRef} className="mirror" playsInline muted />
+                  ) : portrait ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={portrait.engraving} alt="Your photo as an engraving" className="engrave-in" key={portrait.engraving.length} />
+                  ) : (
+                    <span className="frame-empty">Your portrait hangs here</span>
+                  )}
+                </Frame>
+                <div className="portrait-actions">
+                  {camera ? (
+                    <>
+                      <button type="button" className="btn" onClick={snap}>
+                        Take the photo
+                      </button>
+                      <button type="button" className="link" onClick={closeCamera}>
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <label className="btn ghost">
+                        {portrait ? "Choose another photo" : "Upload a photo"}
+                        <input type="file" accept="image/*" className="visually-hidden" onChange={(e) => e.target.files?.[0] && pickPhoto(e.target.files[0])} />
+                      </label>
+                      <button type="button" className="btn ghost" onClick={openCamera}>
+                        Use your camera
+                      </button>
+                    </>
+                  )}
+                  <p className="hint">
+                    The engraving is made here in your browser. A small copy of the photo goes to the curator once, to
+                    describe the portrait. GalleryMe doesn&rsquo;t keep it.
+                  </p>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset className="step">
+              <legend>
+                <span className="numeral">II.</span> Your résumé
+              </legend>
+              <label
+                className={`drop ${dragging ? "over" : ""} ${resume ? "filled" : ""}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragging(false);
+                  const f = e.dataTransfer.files[0];
+                  if (f) pickResume(f);
+                }}
+              >
+                <input type="file" accept=".pdf,.txt,.md" className="visually-hidden" onChange={(e) => e.target.files?.[0] && pickResume(e.target.files[0])} />
+                {resume ? (
+                  <>
+                    <strong>{resume.name}</strong>
+                    <span>{Math.max(1, Math.round(resume.size / 1024))} KB. Drop another file to replace it.</span>
+                  </>
+                ) : (
+                  <>
+                    <strong>Drop your résumé here, or click to choose it</strong>
+                    <span>PDF, text or Markdown</span>
+                  </>
+                )}
+              </label>
+            </fieldset>
+
+            <fieldset className="step">
+              <legend>
+                <span className="numeral">III.</span> Your GitHub
+              </legend>
+              <div className="fields">
+                <label className="field">
+                  <span>GitHub username</span>
+                  <input value={github} onChange={(e) => setGithub(e.target.value)} placeholder="octocat" autoComplete="off" spellCheck={false} />
+                </label>
+                <label className="field">
+                  <span>Your name as it should appear (optional)</span>
+                  <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+                </label>
+              </div>
+            </fieldset>
+
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            <button className="btn primary" type="submit">
+              Build my gallery
+            </button>
+          </form>
+        </section>
+      </main>
+
+      <footer className="landing-foot wrap">
+        <span className="wordmark small">GalleryMe</span>
+        <span>Curated by Claude. Plates engraved by an image model. Built for the Fable build day, December 2026.</span>
+      </footer>
+    </div>
   );
 }

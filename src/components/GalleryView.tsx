@@ -38,7 +38,7 @@ function layout(g: Gallery): Layout {
       if (k % 2 === 0) z -= SLOT;
       const zz = z;
       if (ex.kind === "painting") {
-        const pos = new THREE.Vector3(side * (HALL_W / 2 - 0.08), 3.1, zz);
+        const pos = new THREE.Vector3(side * (HALL_W / 2 - 0.08), 3.4, zz);
         placed.push({
           ex,
           wing: wi,
@@ -185,12 +185,36 @@ function Hall({ L, ramp, font }: { L: Layout; ramp: THREE.Texture; font: string 
 
 // ---------- exhibits ----------
 
-function Painting({ p, ramp, font, active, onPick }: { p: Placed; ramp: THREE.Texture; font: string; active: boolean; onPick: () => void }) {
-  const art = useMemo(() => canvasTex(paintCanvas(p.ex.motif, p.ex.id)), [p.ex.motif, p.ex.id]);
+function usePlate(src: string | undefined) {
+  const [tex, setTex] = useState<THREE.Texture | null>(null);
+  useEffect(() => {
+    if (!src) return;
+    let live = true;
+    new THREE.TextureLoader().load(
+      src,
+      (t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 8;
+        if (live) setTex(t);
+      },
+      undefined,
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [src]);
+  return tex;
+}
+
+function Painting({ p, ramp, font, active, plate, onPick }: { p: Placed; ramp: THREE.Texture; font: string; active: boolean; plate?: string; onPick: () => void }) {
+  const drawn = useMemo(() => canvasTex(paintCanvas(p.ex.motif, p.ex.id)), [p.ex.motif, p.ex.id]);
+  const engraved = usePlate(plate);
+  const art = engraved ?? drawn;
   const plaque = useMemo(() => canvasTex(plaqueCanvas(p.ex.title, p.ex.year, font)), [p.ex.title, p.ex.year, font]);
   const [hover, setHover] = useState(false);
   const w = 2.6,
-    h = 3.25;
+    h = 3.9;
   useEffect(() => {
     document.body.style.cursor = hover ? "pointer" : "";
     return () => {
@@ -419,11 +443,13 @@ function Rig({ target }: { target: { pos: THREE.Vector3; look: THREE.Vector3 } }
 export default function GalleryView({
   gallery,
   portrait,
+  plates,
   sample,
   onLeave,
 }: {
   gallery: Gallery;
   portrait: string;
+  plates: Record<string, string>;
   sample: boolean;
   onLeave: () => void;
 }) {
@@ -472,7 +498,7 @@ export default function GalleryView({
               <Hall L={L} ramp={ramp} font={font} />
               {L.placed.map((p) =>
                 p.ex.kind === "painting" ? (
-                  <Painting key={p.ex.id + p.index} p={p} ramp={ramp} font={font} active={sel === p.index} onPick={() => setSel(p.index)} />
+                  <Painting key={p.ex.id + p.index} p={p} ramp={ramp} font={font} active={sel === p.index} plate={plates[p.ex.id]} onPick={() => setSel(p.index)} />
                 ) : (
                   <Statue key={p.ex.id + p.index} p={p} ramp={ramp} font={font} active={sel === p.index} onPick={() => setSel(p.index)} />
                 ),
@@ -497,15 +523,15 @@ export default function GalleryView({
         </button>
       </header>
 
-      {sample && <p className="sample-flag">Sample gallery of a fictional engineer</p>}
+      {sample && <p className="sample-flag">A sample gallery. Iris Calder is fictional.</p>}
 
       {sel === -1 && (
         <div className="welcome">
           <p className="statement">{gallery.sitter.statement}</p>
           <button className="btn primary" onClick={() => setSel(0)}>
-            Begin the tour
+            Start the tour
           </button>
-          <p className="hint">Click any painting or statue. Arrow keys walk the hall.</p>
+          <p className="hint">Click a painting or statue to read about it. The arrow keys move between pieces.</p>
         </div>
       )}
 
@@ -561,7 +587,7 @@ export default function GalleryView({
           )}
           {current.ex.link && (
             <a className="btn ghost small" href={current.ex.link} target="_blank" rel="noreferrer">
-              Open the source
+              Open the project
             </a>
           )}
         </aside>
@@ -589,7 +615,7 @@ export default function GalleryView({
             Next
           </button>
           <button className="link" onClick={() => setSel(-1)}>
-            Step back
+            Back to the hall
           </button>
         </div>
       )}

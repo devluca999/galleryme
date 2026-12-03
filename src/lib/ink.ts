@@ -104,18 +104,21 @@ export function hatchCircle(ctx: CanvasRenderingContext2D, cx: number, cy: numbe
  * Turns a photo into a line engraving: horizontal burin lines that swell where the
  * image is dark, with cross-hatching in the deepest shadows and an oval vignette.
  */
-export function engrave(src: CanvasImageSource, sw: number, sh: number, W = 480, H = 600): HTMLCanvasElement {
+export function engrave(src: CanvasImageSource, sw: number, sh: number, W = 1040, H = 1300): HTMLCanvasElement {
   const r = rng("engrave");
-  const sample = makeCanvas(160, 200);
+  const SW = 320,
+    SH = 400;
+  const k = W / 480; // line scale relative to the original 480px plate
+  const sample = makeCanvas(SW, SH);
   const sctx = sample.getContext("2d", { willReadFrequently: true })!;
-  const scale = Math.max(160 / sw, 200 / sh);
+  const scale = Math.max(SW / sw, SH / sh);
   sctx.filter = "grayscale(1) contrast(1.35) blur(0.6px)";
-  sctx.drawImage(src, (160 - sw * scale) / 2, (200 - sh * scale) / 2, sw * scale, sh * scale);
-  const data = sctx.getImageData(0, 0, 160, 200).data;
+  sctx.drawImage(src, (SW - sw * scale) / 2, (SH - sh * scale) / 2, sw * scale, sh * scale);
+  const data = sctx.getImageData(0, 0, SW, SH).data;
   const lum = (x: number, y: number) => {
-    const ix = Math.min(159, Math.max(0, Math.round((x / W) * 159)));
-    const iy = Math.min(199, Math.max(0, Math.round((y / H) * 199)));
-    const l = data[(iy * 160 + ix) * 4] / 255;
+    const ix = Math.min(SW - 1, Math.max(0, Math.round((x / W) * (SW - 1))));
+    const iy = Math.min(SH - 1, Math.max(0, Math.round((y / H) * (SH - 1))));
+    const l = data[(iy * SW + ix) * 4] / 255;
     // oval vignette fades toward paper
     const dx = (x - W / 2) / (W * 0.46),
       dy = (y - H * 0.48) / (H * 0.5);
@@ -129,14 +132,14 @@ export function engrave(src: CanvasImageSource, sw: number, sh: number, W = 480,
   ctx.strokeStyle = PALETTE.ink;
   ctx.lineCap = "round";
 
-  const gap = 4.2;
+  const gap = 3.6 * k;
   for (let y = gap; y < H; y += gap) {
     let prev: [number, number] | null = null;
-    for (let x = 0; x <= W; x += 2.5) {
+    for (let x = 0; x <= W; x += 2 * k) {
       const l = lum(x, y);
-      const yy = y + Math.sin(x * 0.045 + y * 0.01) * 0.9 + (0.5 - l) * 1.6;
-      const w = Math.pow(1 - l, 1.25) * 3.6;
-      if (prev && w > 0.12) {
+      const yy = y + Math.sin((x / k) * 0.045 + (y / k) * 0.01) * 0.9 * k + (0.5 - l) * 1.6 * k;
+      const w = Math.pow(1 - l, 1.2) * 3.3 * k;
+      if (prev && w > 0.15) {
         ctx.lineWidth = w;
         ctx.beginPath();
         ctx.moveTo(prev[0], prev[1]);
@@ -147,11 +150,11 @@ export function engrave(src: CanvasImageSource, sw: number, sh: number, W = 480,
     }
   }
   // cross-hatching in the shadows
-  ctx.lineWidth = 0.7;
-  for (let t = -H; t < W + H; t += 5) {
+  ctx.lineWidth = 0.55 * k;
+  for (let t = -H; t < W + H; t += 4 * k) {
     let drawing = false;
     ctx.beginPath();
-    for (let s = 0; s < H; s += 3) {
+    for (let s = 0; s < H; s += 3 * k) {
       const x = t + s * 0.8,
         y = s;
       if (x < 0 || x > W) continue;

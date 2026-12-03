@@ -26,6 +26,11 @@ export const ExhibitSchema = z.object({
   medium: z.string().describe("The real stack or discipline, phrased like a medium, e.g. 'Rust and WebAssembly'"),
   description: z.string().describe("Two or three plain sentences on what it is and why it matters"),
   highlights: z.array(z.string()).describe("Two to four concrete facts: numbers, outcomes, scope"),
+  scene: z
+    .string()
+    .describe(
+      "For paintings: what the engraving shows, 25 to 50 words. One concrete visual allegory of the work built from objects, machines, architecture, instruments or landscape. Describe composition and objects only. No people, no faces, no text, no logos, no screens or UI. For statues: an empty string",
+    ),
   link: z.string().describe("A real URL from the inputs, or an empty string"),
   source: z.enum(["github", "resume", "both"]),
 });

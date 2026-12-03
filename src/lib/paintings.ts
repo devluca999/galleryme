@@ -5,7 +5,7 @@ type Ctx = CanvasRenderingContext2D;
 type R = () => number;
 
 const W = 512,
-  H = 640;
+  H = 768;
 
 function gear(ctx: Ctx, cx: number, cy: number, rad: number, teeth: number, rot: number) {
   ctx.beginPath();
@@ -373,9 +373,10 @@ const motifs: Record<Motif, (ctx: Ctx, r: R) => void> = {
   },
 };
 
-export function paintCanvas(motif: Motif, seed: string): HTMLCanvasElement {
-  const c = makeCanvas(W, H);
+export function paintCanvas(motif: Motif, seed: string, S = 2): HTMLCanvasElement {
+  const c = makeCanvas(W * S, H * S);
   const ctx = c.getContext("2d")!;
+  ctx.scale(S, S);
   const r = rng(seed);
   paper(ctx, W, H, r);
   ctx.strokeStyle = PALETTE.ink;
@@ -408,8 +409,9 @@ export function wrap(ctx: CanvasRenderingContext2D, text: string, x: number, y: 
 }
 
 export function plaqueCanvas(title: string, sub: string, fontFamily: string): HTMLCanvasElement {
-  const c = makeCanvas(512, 200);
+  const c = makeCanvas(1024, 400);
   const ctx = c.getContext("2d")!;
+  ctx.scale(2, 2);
   paper(ctx, 512, 200, rng(title), PALETTE.vellum);
   ctx.strokeStyle = PALETTE.ink;
   ctx.lineWidth = 2;
@@ -425,9 +427,9 @@ export function plaqueCanvas(title: string, sub: string, fontFamily: string): HT
 }
 
 export function inscriptionCanvas(text: string, fontFamily: string): HTMLCanvasElement {
-  const c = makeCanvas(1024, 128);
+  const c = makeCanvas(2048, 256);
   const ctx = c.getContext("2d")!;
-  ctx.clearRect(0, 0, 1024, 128);
+  ctx.scale(2, 2);
   ctx.fillStyle = PALETTE.ink;
   ctx.textAlign = "center";
   ctx.font = `64px ${fontFamily}`;

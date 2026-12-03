@@ -12,6 +12,7 @@
     "@anthropic-ai/sdk": "^1.16.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "ai": "^7.0.188",
     "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

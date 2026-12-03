@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { CurateEvent, Gallery, StageId } from "@/lib/schema";
 import type { Commission } from "./Intake";
+import { blobToDataUrl } from "@/lib/store";
 import Frame from "./Frame";
 
 const STAGES: { id: StageId; label: string; doing: string }[] = [
-  { id: "identity", label: "Solidifying identity", doing: "Engraving the portrait and reading the profile" },
-  { id: "analysis", label: "Analyzing work", doing: "The curator is reading everything you gave it" },
-  { id: "gallery", label: "Creating gallery", doing: "Choosing pieces and hanging them" },
+  { id: "identity", label: "Solidifying identity", doing: "Engraving your portrait and opening your GitHub" },
+  { id: "analysis", label: "Analyzing work", doing: "The curator is reading your résumé and projects" },
+  { id: "gallery", label: "Creating gallery", doing: "Choosing what to hang" },
 ];
 
 type Status = "waiting" | "active" | "done";
@@ -19,13 +20,14 @@ export default function Ritual({
   onCancel,
 }: {
   commission: Commission;
-  onDone: (g: Gallery) => void;
+  onDone: (g: Gallery, plates: Record<string, string>) => void;
   onCancel: () => void;
 }) {
   const [status, setStatus] = useState<Record<StageId, Status>>({ identity: "active", analysis: "waiting", gallery: "waiting" });
   const [notes, setNotes] = useState<Record<StageId, string>>({ identity: "", analysis: "", gallery: "" });
   const [thought, setThought] = useState("");
   const [count, setCount] = useState(0);
+  const [plates, setPlates] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState("");
   const started = useRef(false);
   const doneRef = useRef(onDone);
@@ -45,7 +47,7 @@ export default function Ritual({
       try {
         res = await fetch("/api/curate", { method: "POST", body: fd, signal: ac.signal });
       } catch {
-        return setError("The server couldn't be reached. Check that the dev server is running.");
+        return setError("GalleryMe's server didn't answer. Check your connection and try again.");
       }
       if (!res.ok || !res.body) {
         const j = await res.json().catch(() => ({}));
@@ -69,15 +71,49 @@ export default function Ritual({
           } else if (ev.type === "note") setThought(ev.text);
           else if (ev.type === "count") setCount(ev.exhibits);
           else if (ev.type === "error") setError(ev.message);
-          else if (ev.type === "gallery") setTimeout(() => doneRef.current(ev.gallery), 900);
+          else if (ev.type === "gallery") paint(ev.gallery);
         }
       }
     })();
+
+    // Engrave every painting's plate, four at a time. A plate that fails keeps its drawn fallback.
+    async function paint(gallery: Gallery) {
+      const jobs = gallery.wings.flatMap((w) => w.exhibits).filter((e) => e.kind === "painting" && e.scene);
+      const out: Record<string, string> = {};
+      let done = 0;
+      setPlates({ done: 0, total: jobs.length });
+      const queue = [...jobs];
+      await Promise.all(
+        Array.from({ length: Math.min(4, queue.length) }, async () => {
+          for (let job = queue.shift(); job; job = queue.shift()) {
+            try {
+              const r = await fetch("/api/paint", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ scene: job.scene }),
+                signal: ac.signal,
+              });
+              if (r.ok) out[job.id] = await blobToDataUrl(await r.blob());
+            } catch {}
+            setPlates({ done: ++done, total: jobs.length });
+          }
+        }),
+      );
+      if (ac.signal.aborted) return;
+      setStatus((s) => ({ ...s, gallery: "done" }));
+      const engraved = Object.keys(out).length;
+      setNotes((n) => ({
+        ...n,
+        gallery: jobs.length === 0 ? "Ready" : engraved === jobs.length ? `${engraved} plates engraved` : `${engraved} of ${jobs.length} plates engraved, the rest drawn`,
+      }));
+      setTimeout(() => doneRef.current(gallery, out), 1100);
+    }
+
     return () => ac.abort();
   }, [commission]);
 
   const doneCount = Object.values(status).filter((s) => s === "done").length;
-  const reveal = Math.min(1, 0.18 + doneCount * 0.28 + (status.gallery === "active" ? Math.min(0.2, count * 0.02) : 0));
+  const reveal = Math.min(1, 0.18 + doneCount * 0.27 + (plates && plates.total ? (plates.done / plates.total) * 0.27 : status.gallery === "active" ? Math.min(0.1, count * 0.01) : 0));
 
   return (
     <main className="ritual">
@@ -99,9 +135,11 @@ export default function Ritual({
                 {status[s.id] === "done"
                   ? notes[s.id] || (s.id === "gallery" ? `${count} pieces hung` : "Done")
                   : status[s.id] === "active"
-                    ? s.id === "gallery" && count > 0
-                      ? `${count} ${count === 1 ? "piece" : "pieces"} chosen so far`
-                      : s.doing
+                    ? s.id === "gallery" && plates
+                      ? `Engraving plates, ${plates.done} of ${plates.total} done`
+                      : s.id === "gallery" && count > 0
+                        ? `${count} ${count === 1 ? "piece" : "pieces"} chosen so far`
+                        : s.doing
                     : ""}
               </span>
             </div>
